@@ -52,11 +52,21 @@ from images.image_cache import image_cache
 
 app = FastAPI(title="NOVA API")
 
-# Enable CORS for direct frontend/API interactions
+# Enable CORS for direct frontend/API interactions.
+# The Next.js frontend proxies /api/* server-side (see frontend/next.config.js),
+# so browsers normally never need CORS. Only explicitly listed origins are
+# allowed; a wildcard is never combined with credentialed requests.
+CORS_ALLOW_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "CORS_ALLOW_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+    ).split(",")
+    if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_credentials="*" not in CORS_ALLOW_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -1535,9 +1545,8 @@ async def get_household_status():
             "decision": "AUTO",
             "status_label": "Done for you",
             "timestamp": act.get("timestamp"),
-            "imageUrl": _get_demo_image(prod_name),
-              "imageUrl": _get_demo_image(act.get("product", "")),
-              "system_telemetry": {
+            "imageUrl": _get_demo_image(act.get("product", "")),
+            "system_telemetry": {
                 "tool": "execute_autonomous_purchase",
                 "verdict": "AUTO",
                 "provider": "AWS Strands Agents SDK",
@@ -1563,9 +1572,8 @@ async def get_household_status():
             "decision": "AUTO",
             "status_label": "Done for you",
             "timestamp": _dt.now().isoformat(),
-            "imageUrl": _get_demo_image(prod_name),
-              "imageUrl": _get_demo_image(act.get("product", "")),
-              "system_telemetry": {
+            "imageUrl": _get_demo_image("Milk"),
+            "system_telemetry": {
                 "tool": "execute_autonomous_purchase",
                 "verdict": "AUTO",
                 "provider": "AWS Strands Agents SDK",
@@ -1619,9 +1627,8 @@ async def get_household_status():
         ],
         "estimated_cost": 56,
         "action_label": "Take care of it",
-        "imageUrl": _get_demo_image(prod_name),
-              "imageUrl": _get_demo_image(act.get("product", "")),
-              "system_telemetry": {
+        "imageUrl": _get_demo_image("Maggi 2-Minute Masala Noodles"),
+        "system_telemetry": {
             "tool": "reconcile_meal_intent",
             "verdict": "RECONCILED",
             "pantry_items_matched": 2,
@@ -1642,9 +1649,8 @@ async def get_household_status():
                 "Current stock is sufficient for household needs.",
                 "NOVA avoided an unnecessary purchase to preserve your budget."
             ]),
-            "imageUrl": _get_demo_image(prod_name),
-              "imageUrl": _get_demo_image(act.get("product", "")),
-              "system_telemetry": {
+            "imageUrl": _get_demo_image(act.get("product", "")),
+            "system_telemetry": {
                 "tool": "record_restraint_decision",
                 "verdict": "DO_NOTHING",
                 "provider": "AWS Strands Agents SDK"
@@ -1663,9 +1669,8 @@ async def get_household_status():
                 "Average consumption is 0.07 L/day (~19 to 30 days of supply).",
                 "NOVA applied spending restraint; no unnecessary purchase made."
             ],
-            "imageUrl": _get_demo_image(prod_name),
-              "imageUrl": _get_demo_image(act.get("product", "")),
-              "system_telemetry": {
+            "imageUrl": _get_demo_image("Cooking oil"),
+            "system_telemetry": {
                 "tool": "record_restraint_decision",
                 "verdict": "DO_NOTHING",
                 "provider": "AWS Strands Agents SDK"
@@ -1737,19 +1742,24 @@ async def execute_plan_purchase(request: Request):
     data = await request.json()
     items = data.get("items", [])
     
-    results = []
     total_cost = 0
     from datetime import datetime
     import uuid
-    
+
+    # Same cart resolution as /api/cart/add: reuse the active cart or create one.
+    if not commerce_adapter.carts:
+        cart_id = await commerce_adapter.create_cart()
+    else:
+        cart_id = list(commerce_adapter.carts.keys())[0]
+
     for item in items:
         # Simulate evaluate_and_execute_purchase
         price = item.get("price", 0)
         total_cost += price * item.get("quantity", 1)
         # Add to cart
         if item.get("id"):
-            await cart_adapter.add_item(item["id"], item.get("quantity", 1))
-            
+            await commerce_adapter.add_to_cart(cart_id, item["id"], item.get("quantity", 1))
+
     # Decision Engine: 
     action = {
         "id": f"act_{uuid.uuid4().hex[:8]}",
@@ -1764,6 +1774,22 @@ async def execute_plan_purchase(request: Request):
             "verdict": "AUTO" if total_cost <= 1500 else "ASK"
         }
     }
-    household_activity.insert(0, action)
-    
+    # Record in the household activity timeline served by /api/audit/activity.
+    audit_service.log_event(
+        event_type=action["type"],
+        title=action["product"],
+        description=action["description"],
+        entity_type="PLAN",
+        product=action["product"],
+        decision=action["system_telemetry"]["verdict"],
+        cost=total_cost,
+        status=action["status"],
+        metadata={
+            "action_id": action["id"],
+            "cart_id": cart_id,
+            "tool": action["system_telemetry"]["tool"],
+            "item_count": len(items),
+        },
+    )
+
     return {"status": "success", "action": action, "decision": action["system_telemetry"]["verdict"]}
