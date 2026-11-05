@@ -62,9 +62,9 @@ function StarRating({ rating, count }: { rating: number; count?: number }) {
   );
 }
 
-export default function ProductDetailPage({ params }: { params?: { id: string } }) {
+export default function ProductDetailPage() {
   const routeParams = useParams();
-  const productId = (routeParams?.id as string) || params?.id || "";
+  const productId = (routeParams?.id as string) || "";
   const router = useRouter();
 
   const [product, setProduct] = useState<Product | null>(null);
