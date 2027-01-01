@@ -19,7 +19,7 @@
   <a href="backend/api/main.py"><img src="https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" /></a>
   <a href="frontend/"><img src="https://img.shields.io/badge/Next.js-14_App_Router-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 14" /></a>
   <a href="backend/tests/"><img src="https://img.shields.io/badge/Tests-32_Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white" alt="Pytest 32 Passed" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3B82F6?style=for-the-badge" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licence-All_rights_reserved-3B82F6?style=for-the-badge" alt="Licence: All rights reserved" /></a>
 </p>
 
 ---
@@ -602,3 +602,7 @@ Nova/
 - **Preservation**: 100% of preexisting functional capabilities, routes, demo workflows, and seed data are verified and preserved.
 - **Security**: No secrets or API credentials are committed. `.gitignore` strictly protects `.env`, `.env.local`, and `swiggy_session.json`.
 - **Zero Push Guarantee**: Work strictly contained to local repository branch. No remote git push performed.
+
+## Licence
+
+© 2026 Sanskar Tiwari and Shambhavi Patil. All rights reserved. You may view this project, but you need our written permission to use any part of it. Earlier versions stay under the MIT License. See [LICENSE](LICENSE).
